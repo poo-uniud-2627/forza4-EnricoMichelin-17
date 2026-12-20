@@ -1,6 +1,10 @@
 // Forza 4 — Programmazione Orientata agli Oggetti e Laboratorio, Udine, a.a. 2026-27
 package forza4;
 
+import griglia.Griglia;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Una partita di Forza 4.
  *
@@ -19,11 +23,9 @@ package forza4;
  * Invariante: in ogni colonna i dischi stanno uno sopra l'altro a partire dalla riga 0, senza caselle
  * vuote in mezzo; i dischi rossi sono tanti quanti i gialli, o uno in più.
  *
- * Come tenete le caselle lo decidete voi. Nel repository ci sono anche i pezzi dei giochi del corso
- * (src/griglia e src/tris): potete riusarli.
- *
- * In fondo alla classe ci sono già due metodi privati, quattroInFila e uguali: dicono se il disco
- * appena messo fa quattro in fila. Usano solo get: funzionano quando get è scritto.
+ * Come teniamo le caselle: una Griglia<Disco> (consegna 6), per composizione. La riga r di Forza 4 è
+ * la riga r della Griglia: dentro la Griglia la partita sta "a testa in giù", per questo toString
+ * stampa dalla riga 5 alla 0.
  */
 public class Forza4 {
 
@@ -32,14 +34,24 @@ public class Forza4 {
     /** Quante colonne ha la griglia. */
     public static final int COLONNE = 7;
 
-    // TODO: i campi
+    /** Le caselle: null se vuota. */
+    private final Griglia<Disco> griglia;
+    /** Chi deve giocare; null a partita finita. */
+    private Disco turno;
+    /** Chi ha vinto; null se nessuno (ancora, o pari). */
+    private Disco vincitore;
+    /** I dischi giocati, in ordine: la cronaca. */
+    private final List<Mossa> mosse;
 
     /**
      * Una partita nuova.
      * ensures: tutte le caselle sono vuote, tocca a ROSSO.
      */
     public Forza4() {
-        // TODO
+        griglia = new Griglia<>(RIGHE, COLONNE);
+        turno = Disco.ROSSO;
+        vincitore = null;
+        mosse = new ArrayList<>();
     }
 
     /**
@@ -47,7 +59,7 @@ public class Forza4 {
      * ensures: ROSSO o GIALLO; a partita finita null, perché non deve giocare nessuno.
      */
     public Disco getTurno() {
-        return null; // TODO
+        return turno;
     }
 
     /**
@@ -57,7 +69,7 @@ public class Forza4 {
      *   fra 0 e 6, lancia IllegalArgumentException.
      */
     public Disco get(int riga, int colonna) {
-        return null; // TODO
+        return griglia.get(riga, colonna);   // Griglia lancia già IllegalArgumentException se è fuori
     }
 
     /**
@@ -67,7 +79,9 @@ public class Forza4 {
      *   falso. Non lancia eccezioni: per una colonna che non esiste è falso.
      */
     public boolean isValida(int colonna) {
-        return false; // TODO
+        return !isFinita()
+            && colonna >= 0 && colonna < COLONNE
+            && griglia.isVuota(RIGHE - 1, colonna);   // la casella in alto è libera
     }
 
     /**
@@ -80,7 +94,25 @@ public class Forza4 {
      *   Se isValida(colonna) è falso, lancia IllegalArgumentException e la partita non cambia.
      */
     public int gioca(int colonna) {
-        return -1; // TODO
+        if (!isValida(colonna)) {   // prima controllo, poi cambio
+            throw new IllegalArgumentException("mossa non valida: colonna " + colonna);
+        }
+        int riga = 0;
+        while (!griglia.isVuota(riga, colonna)) {
+            riga++;
+        }
+        griglia.metti(riga, colonna, turno);
+        mosse.add(new Mossa(turno, colonna));
+
+        if (quattroInFila(riga, colonna)) {
+            vincitore = turno;   // vale anche se la griglia è piena: vince chi ha giocato
+            turno = null;
+        } else if (griglia.isPiena()) {
+            turno = null;        // pari
+        } else {
+            turno = (turno == Disco.ROSSO) ? Disco.GIALLO : Disco.ROSSO;
+        }
+        return riga;
     }
 
     /**
@@ -88,7 +120,7 @@ public class Forza4 {
      * ensures: il colore di chi ha vinto, o null se non ha vinto nessuno (ancora, o perché è finita pari).
      */
     public Disco getVincitore() {
-        return null; // TODO
+        return vincitore;
     }
 
     /**
@@ -96,7 +128,34 @@ public class Forza4 {
      * ensures: vero se qualcuno ha vinto, o se la griglia è piena.
      */
     public boolean isFinita() {
-        return false; // TODO
+        return turno == null;
+    }
+
+    /**
+     * La cronaca: i dischi giocati, in ordine.
+     * ensures: una copia che non si può modificare; cambiarla non cambia la partita.
+     */
+    public List<Mossa> getMosse() {
+        return List.copyOf(mosse);
+    }
+
+    /** La griglia dall'alto (riga 5) al basso (riga 0): R rosso, G giallo, . vuota; sotto i numeri delle colonne. */
+    @Override
+    public String toString() {
+        StringBuilder s = new StringBuilder();
+        for (int r = RIGHE - 1; r >= 0; r--) {
+            for (int c = 0; c < COLONNE; c++) {
+                Disco d = get(r, c);
+                s.append(c == 0 ? "" : " ");
+                s.append(d == null ? "." : (d == Disco.ROSSO ? "R" : "G"));
+            }
+            s.append("\n");
+        }
+        for (int c = 0; c < COLONNE; c++) {
+            s.append(c == 0 ? "" : " ").append(c);
+        }
+        s.append("\n");
+        return s.toString();
     }
 
     // ---------------------------------------------------------------------------------------------
